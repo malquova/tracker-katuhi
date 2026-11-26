@@ -226,6 +226,24 @@ select option { background: var(--bg3); }
 .fact-rate-main { font-size: 28px; font-weight: 500; font-family: var(--mono); color: var(--green); white-space: nowrap; }
 .fact-rate-label { font-size: 12px; color: var(--text2); }
 .fact-rate-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.stats-periods { display:flex; gap:6px; padding:4px; background:var(--bg2); border:1px solid var(--border); border-radius:var(--r); }
+.stats-period-btn { padding:7px 14px; border:0; border-radius:var(--r2); background:transparent; color:var(--text2); font:500 13px var(--sans); cursor:pointer; }
+.stats-period-btn:hover { color:var(--text); background:var(--bg3); }
+.stats-period-btn.active { color:var(--accent); background:var(--accent-dim); }
+.stats-group { margin:26px 0 10px; }
+.stats-group-title { font-size:14px; font-weight:500; margin-bottom:10px; }
+.stats-group-sub { font-size:12px; color:var(--text3); margin-top:-5px; margin-bottom:12px; }
+.stats-metric { background:var(--bg2); border:1px solid var(--border); border-radius:var(--r); padding:18px 20px; }
+.stats-metric-label { font-size:12px; color:var(--text3); }
+.stats-metric-value { font:500 25px var(--mono); margin-top:8px; color:var(--text); }
+.stats-metric-detail { font-size:12px; color:var(--text2); margin-top:5px; }
+.stats-bars { display:grid; gap:8px; }
+.stats-bar-row { display:grid; grid-template-columns:minmax(75px,120px) 1fr auto; align-items:center; gap:10px; font-size:12px; }
+.stats-bar-label { color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.stats-bar-track { height:8px; background:var(--bg4); border-radius:5px; overflow:hidden; }
+.stats-bar-fill { height:100%; min-width:0; background:var(--accent); border-radius:5px; }
+.stats-bar-value { font:12px var(--mono); color:var(--text2); white-space:nowrap; }
+@media (max-width:720px) { .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .stats-bar-row { grid-template-columns:70px 1fr auto; } }
 </style>
 </head>
 <body>
@@ -241,6 +259,9 @@ select option { background: var(--bg3); }
       <div class="nav-label">Меню</div>
       <button class="nav-btn active" onclick="showView('dashboard')" id="nav-dashboard">
         <span style="font-size:15px;">⊞</span> Дашборд
+      </button>
+      <button class="nav-btn" onclick="showView('statistics')" id="nav-statistics">
+        <span style="font-size:15px;">▤</span> Статистика
       </button>
     </div>
     <div class="nav-section" style="margin-top:8px;">
@@ -286,6 +307,38 @@ select option { background: var(--bg3); }
         <span class="section-label">Архив</span>
       </div>
       <div id="dash-archive-list"></div>
+    </div>
+
+    <!-- STATISTICS -->
+    <div class="view" id="view-statistics">
+      <div class="page-header" style="align-items:center;">
+        <div>
+          <div class="page-title">Статистика</div>
+          <div class="page-sub" id="stats-period-label"></div>
+        </div>
+        <div class="stats-periods" role="group" aria-label="Период статистики">
+          <button class="stats-period-btn" data-period="week" onclick="setStatsPeriod('week')">Неделя</button>
+          <button class="stats-period-btn" data-period="month" onclick="setStatsPeriod('month')">Месяц</button>
+          <button class="stats-period-btn" data-period="year" onclick="setStatsPeriod('year')">Год</button>
+        </div>
+      </div>
+      <section class="stats-group" style="margin-top:0">
+        <h2 class="stats-group-title">Время работы</h2>
+        <div class="stats-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+          <div class="stats-metric"><div class="stats-metric-label">Потрачено времени</div><div class="stats-metric-value" id="stats-time-total">0ч</div><div class="stats-metric-detail" id="stats-time-detail">За выбранный период</div></div>
+          <div class="stats-metric"><div class="stats-metric-label">Рабочих дней</div><div class="stats-metric-value" id="stats-workdays">0</div><div class="stats-metric-detail">С записями времени</div></div>
+        </div>
+        <div class="card"><div class="card-title" id="stats-chart-title">Динамика времени</div><div class="stats-bars" id="stats-time-bars"></div></div>
+      </section>
+      <section class="stats-group">
+        <h2 class="stats-group-title">Заработано</h2>
+        <div class="stats-metric"><div class="stats-metric-label">Доход по проектам</div><div class="stats-metric-value" id="stats-money-total">0 ₽</div><div class="stats-metric-detail">Почасовой доход и стоимость завершённых проектов</div></div>
+        <div class="card" style="margin-top:12px"><div class="card-title">Доход по проектам</div><div class="stats-bars" id="stats-money-bars"></div></div>
+      </section>
+      <section class="stats-group">
+        <h2 class="stats-group-title">Среднее рабочее время</h2>
+        <div class="stats-metric"><div class="stats-metric-label">В среднем в день</div><div class="stats-metric-value" id="stats-average">0ч</div><div class="stats-metric-detail" id="stats-average-detail">За дни с записями</div></div>
+      </section>
     </div>
 
     <!-- PROJECT DETAIL -->
@@ -443,6 +496,7 @@ let timerRunning = false, timerStart = null, timerElapsed = 0, timerInterval = n
 let editingProjectId = null;
 let manualLogFormOpen = false;
 let selectedColor = 'violet';
+let statsPeriod = 'week';
 
 const colorMap = { violet:'#AFEEEE', blue:'#8cb8d0', green:'#7db86e', amber:'#c8a84b', red:'#CD5C5C', pink:'#d4a0a0' };
 
@@ -458,6 +512,85 @@ function isHourly(proj) { return proj.pricingMode==='hourly'; }
 function grossIncome(proj, ms=totalMs(proj)) { return isHourly(proj) ? (proj.budget||0)*ms/3600000 : (proj.budget||0); }
 function fmt(proj, v) { return (proj.currency||'₽')+Math.round(v).toLocaleString('ru-RU'); }
 
+function parseLogDate(value) {
+  if(!value)return null;
+  const match=String(value).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if(!match)return null;
+  const date=new Date(Number(match[3]),Number(match[2])-1,Number(match[1]));
+  return Number.isNaN(date.getTime())?null:date;
+}
+function dateKey(date) { return date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate()); }
+function periodBounds(period, now=new Date()) {
+  const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  if(period==='week') { start.setDate(start.getDate()-((start.getDay()+6)%7)); return {start,end:new Date(start.getFullYear(),start.getMonth(),start.getDate()+7)}; }
+  if(period==='month')return {start:new Date(now.getFullYear(),now.getMonth(),1),end:new Date(now.getFullYear(),now.getMonth()+1,1)};
+  return {start:new Date(now.getFullYear(),0,1),end:new Date(now.getFullYear()+1,0,1)};
+}
+function setStatsPeriod(period) { statsPeriod=period; renderStatistics(); }
+function renderStatistics() {
+  const {start,end}=periodBounds(statsPeriod);
+  const now=new Date();
+  const labels={week:'Эта неделя',month:now.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}),year:String(now.getFullYear())};
+  document.getElementById('stats-period-label').textContent=labels[statsPeriod];
+  document.querySelectorAll('.stats-period-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.period===statsPeriod));
+  const buckets=[];
+  if(statsPeriod==='week') {
+    for(let d=new Date(start);d<end;d.setDate(d.getDate()+1)) buckets.push({key:dateKey(d),label:d.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric'})});
+    document.getElementById('stats-chart-title').textContent='Время по дням недели';
+  } else if(statsPeriod==='month') {
+    for(let d=new Date(start);d<end;d.setDate(d.getDate()+1)) buckets.push({key:dateKey(d),label:String(d.getDate())});
+    document.getElementById('stats-chart-title').textContent='Время по дням месяца';
+  } else {
+    for(let month=0;month<12;month++) buckets.push({key:`${start.getFullYear()}-${pad(month+1)}`,label:new Date(start.getFullYear(),month,1).toLocaleDateString('ru-RU',{month:'short'})});
+    document.getElementById('stats-chart-title').textContent='Время по месяцам';
+  }
+  const timeByBucket=new Map(buckets.map(b=>[b.key,0]));
+  const moneyByProject=new Map();
+  const moneyByCurrency=new Map();
+  const workDays=new Set();
+  let total=0;
+  projects.forEach(project=>{
+    const projectHours=totalMs(project);
+    (project.log||[]).forEach(entry=>{
+    const date=parseLogDate(entry.date);
+    if(!date || date<start || date>=end)return;
+    const key=statsPeriod==='year'?`${date.getFullYear()}-${pad(date.getMonth()+1)}`:dateKey(date);
+    const elapsed=Number(entry.elapsed)||0;
+    total+=elapsed; workDays.add(dateKey(date));
+    timeByBucket.set(key,(timeByBucket.get(key)||0)+elapsed);
+    const earnsHourly=isHourly(project) && project.budget;
+    const earnsCompletedFixed=!isHourly(project) && project.archived && project.budget && projectHours>0;
+    if(earnsHourly || earnsCompletedFixed) {
+      const income=earnsHourly
+        ? project.budget*elapsed/3600000
+        : project.budget*elapsed/projectHours;
+      const currency=project.currency||'₽';
+      moneyByCurrency.set(currency,(moneyByCurrency.get(currency)||0)+income);
+      const row=moneyByProject.get(project.id)||{name:project.name,currency,value:0,color:colorMap[project.color]||colorMap.violet};
+      row.value+=income; moneyByProject.set(project.id,row);
+    }
+    });
+  });
+  document.getElementById('stats-time-total').textContent=formatHrs(total/3600000);
+  document.getElementById('stats-time-detail').textContent=`${workDays.size} ${workDays.size===1?'рабочий день':'рабочих дней'} за период`;
+  document.getElementById('stats-workdays').textContent=workDays.size;
+  document.getElementById('stats-average').textContent=formatHrs(workDays.size?total/3600000/workDays.size:0);
+  document.getElementById('stats-average-detail').textContent=workDays.size?'Среднее по дням с записями':'Нет записей за период';
+  const timeMax=Math.max(...timeByBucket.values(),1);
+  document.getElementById('stats-time-bars').innerHTML=buckets.map(bucket=>{
+    const value=timeByBucket.get(bucket.key)||0;
+    return `<div class="stats-bar-row"><span class="stats-bar-label">${bucket.label}</span><div class="stats-bar-track"><div class="stats-bar-fill" style="width:${value/timeMax*100}%"></div></div><span class="stats-bar-value">${value?formatHrs(value/3600000):'—'}</span></div>`;
+  }).join('');
+  const currencyTotals=[...moneyByCurrency].map(([currency,value])=>currency+Math.round(value).toLocaleString('ru-RU'));
+  document.getElementById('stats-money-total').textContent=currencyTotals.join(' · ')||'0 ₽';
+  const projectsWithIncome=[...moneyByProject.values()].sort((a,b)=>b.value-a.value);
+  if(!projectsWithIncome.length) document.getElementById('stats-money-bars').innerHTML='<div style="font-size:13px;color:var(--text3);padding:4px 0;">Нет дохода по проектам за этот период</div>';
+  else {
+    const max=Math.max(...projectsWithIncome.map(item=>item.value),1);
+    document.getElementById('stats-money-bars').innerHTML=projectsWithIncome.map(item=>`<div class="stats-bar-row"><span class="stats-bar-label" title="${item.name}">${item.name}</span><div class="stats-bar-track"><div class="stats-bar-fill" style="width:${item.value/max*100}%;background:${item.color}"></div></div><span class="stats-bar-value">${item.currency}${Math.round(item.value).toLocaleString('ru-RU')}</span></div>`).join('');
+  }
+}
+
 // =================== VIEWS ===================
 function showView(name, projectId) {
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
@@ -467,6 +600,7 @@ function showView(name, projectId) {
     document.getElementById('nav-dashboard').classList.add('active');
     renderDashboard();
   }
+  if(name==='statistics') { document.getElementById('nav-statistics').classList.add('active'); }
   if(name==='project' && projectId) {
     currentProjectId = projectId;
     renderProject();
@@ -477,6 +611,7 @@ function showView(name, projectId) {
   }
   // Stop timer if leaving project
   if(name!=='project' && timerRunning) stopTimer(true);
+  if(name==='statistics') renderStatistics();
 }
 
 // =================== DASHBOARD ===================
@@ -847,7 +982,10 @@ function deleteProject() {
 }
 function toggleArchive() {
   const p=getProject(currentProjectId); if(!p)return;
-  p.archived=!p.archived; save2(); renderProject(); renderSidebar();
+  p.archived=!p.archived;
+  if(p.archived) p.archivedAt=Date.now();
+  else delete p.archivedAt;
+  save2(); renderProject(); renderSidebar();
 }
 function save2() { localStorage.setItem('tt_projects', JSON.stringify(projects)); }
 
